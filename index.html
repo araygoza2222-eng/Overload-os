@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>OverloadOS — Progressive Overload Workout Tracker</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        surface: {
+                            950: '#09090b',
+                            900: '#121216',
+                            850: '#18181b',
+                            800: '#222228',
+                            700: '#2e2e36'
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #09090b;
+            color: #f4f4f5;
+            font-family: 'Inter', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Hide number input spinners for cleaner mobile UI */
+        input[type=number]::-webkit-inner-spin-button,
+        input[type=number]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        /* Subtle custom scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #09090b;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #2e2e36;
+            border-radius: 9999px;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col bg-surface-950 text-zinc-100 pb-24 md:pb-10">
+
+    <!-- Top Navigation & Rest Timer Header -->
+    <header class="sticky top-0 z-30 bg-surface-950/90 backdrop-blur-md border-b border-zinc-800/80">
+        <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <!-- Brand -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                    <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-base font-bold tracking-tight text-white leading-tight">OverloadOS</h1>
+                    <p class="text-[11px] text-zinc-400 font-medium">Progressive Overload Tracker</p>
+                </div>
+            </div>
+
+            <!-- Desktop Navigation Tabs -->
+            <nav class="hidden md:flex items-center bg-surface-850 p-1 rounded-xl border border-zinc-800">
+                <button onclick="switchTab('logger')" id="desk-tab-logger" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Workout</button>
+                <button onclick="switchTab('graphs')" id="desk-tab-graphs" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all">Graphs</button>
+                <button onclick="switchTab('history')" id="desk-tab-history" class="nav-btn px-4 py-1.5 rounded-lg text-sm font-medium transition-all">History & Settings</button>
+            </nav>
+
+            <!-- Compact Rest Timer Trigger / Display -->
+            <div class="flex items-center gap-2">
+                <button onclick="toggleTimerDrawer()" id="header-timer-btn" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-850 border border-zinc-800 hover:border-zinc-700 transition-colors text-xs font-semibold tabular-nums">
+                    <span id="timer-dot" class="w-2 h-2 rounded-full bg-zinc-500"></span>
+                    <span id="header-timer-text">Rest 01:30</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Collapsible Rest Timer Bar -->
+        <div id="timer-drawer" class="hidden border-t border-zinc-800/80 bg-surface-900">
+            <div class="max-w-5xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-semibold text-zinc-400 uppercase tracking-wider">Rest Timer</span>
+                    <span id="timer-display" class="text-xl font-extrabold text-white tabular-nums ml-1">01:30</span>
+                </div>
+                <div class="flex items-center gap-1.5 flex-wrap">
+                    <button onclick="setTimerPreset(60)" class="px-2.5 py-1 rounded-lg bg-surface-800 hover:bg-surface-700 text-xs font-medium text-zinc-300 transition">60s</button>
+                    <button onclick="setTimerPreset(90)" class="px-2.5 py-1 rounded-lg bg-surface-800 hover:bg-surface-700 text-xs font-medium text-zinc-300 transition">90s</button>
+                    <button onclick="setTimerPreset(120)" class="px-2.5 py-1 rounded-lg bg-surface-800 hover:bg-surface-700 text-xs font-medium text-zinc-300 transition">2m</button>
+                    <button onclick="setTimerPreset(180)" class="px-2.5 py-1 rounded-lg bg-surface-800 hover:bg-surface-700 text-xs font-medium text-zinc-300 transition">3m</button>
+                    <div class="w-px h-5 bg-zinc-700 mx-1"></div>
+                    <button onclick="toggleTimerRunning()" id="timer-start-btn" class="px-3.5 py-1 rounded-lg bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">Start</button>
+                    <button onclick="resetTimer()" class="px-2.5 py-1 rounded-lg bg-surface-800 hover:bg-surface-700 text-xs font-medium text-zinc-300 transition">Reset</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Container -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-4 pt-4">
+
+        <!-- Empty Data Demo Banner (shown only when no logs exist) -->
+        <div id="demo-banner" class="hidden mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-blue-600/15 to-indigo-600/15 border border-blue-500/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                </div>
+                <div>
+                    <p class="text-sm font-semibold text-white">Want to preview your progressive overload graphs?</p>
+                    <p class="text-xs text-zinc-400">Load 5 weeks of realistic sample workouts, then clear it anytime in Settings.</p>
+                </div>
+            </div>
+            <button onclick="loadDemoData()" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition shrink-0">
+                Load Demo Data
+            </button>
+        </div>
+
+        <!-- ==================== TAB 1: WORKOUT LOGGER ==================== -->
+        <section id="view-logger" class="space-y-4">
+            <!-- Day Selector & Date Picker -->
+            <div class="bg-surface-850 border border-zinc-800/80 rounded-2xl p-3.5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 id="selected-day-title" class="text-lg font-bold text-white">Monday Workout</h2>
+                        <p id="selected-day-subtitle" class="text-xs text-zinc-400">Chest, Shoulders, Triceps & Abs</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <label for="workout-date" class="text-xs text-zinc-400 font-medium">Date:</label>
+                        <input type="date" id="workout-date" onchange="handleDateChange()" class="bg-surface-950 border border-zinc-700 rounded-xl px-2.5 py-1.5 text-xs font-medium text-zinc-100 focus:outline-none focus:border-blue-500">
+                    </div>
+                </div>
+
+                <!-- Day-of-week pills -->
+                <div id="day-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                    <!-- Injected by JS -->
+                </div>
+            </div>
+
+            <!-- Muscle Group Sections Container -->
+            <div id="logger-groups" class="space-y-4">
+                <!-- Injected by JS -->
+            </div>
+
+            <!-- Sticky Save All Bar -->
+            <div class="sticky bottom-20 md:bottom-4 z-20 pt-2">
+                <div class="bg-surface-850/95 backdrop-blur-md border border-zinc-700/80 rounded-2xl p-3 shadow-2xl flex items-center justify-between gap-3">
+                    <div class="text-xs">
+                        <p class="text-zinc-400">Session Progress</p>
+                        <p id="session-summary-text" class="font-bold text-white tabular-nums">0 sets checked</p>
+                    </div>
+                    <button onclick="saveAllActiveExercises()" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-[0.98] text-white text-sm font-bold shadow-lg shadow-emerald-600/20 transition flex items-center gap-2">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        Save All Logged
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: PROGRESSIVE OVERLOAD GRAPHS ==================== -->
+        <section id="view-graphs" class="hidden space-y-4">
+            <!-- Filter & Exercise Selector Card -->
+            <div class="bg-surface-850 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h2 class="text-lg font-bold text-white">Progressive Overload</h2>
+                        <p class="text-xs text-zinc-400">Track weight, estimated 1RM, volume, and reps over time</p>
+                    </div>
+                    <select id="graph-exercise-select" onchange="renderOverloadChart()" class="w-full sm:w-72 bg-surface-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm font-medium text-white focus:outline-none focus:border-blue-500">
+                        <!-- Populated with <optgroup> by JS -->
+                    </select>
+                </div>
+
+                <!-- Muscle Group Quick Filter Pills -->
+                <div id="graph-muscle-pills" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1">
+                    <!-- Injected by JS -->
+                </div>
+            </div>
+
+            <!-- KPI Summary Cards -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div class="bg-surface-850 border border-zinc-800/80 rounded-2xl p-3.5">
+                    <p class="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">All-Time Best</p>
+                    <p id="kpi-best-weight" class="text-xl font-extrabold text-white tabular-nums mt-1">—</p>
+                    <p class="text-[11px] text-zinc-500 mt-0.5">Top set weight</p>
+                </div>
+                <div class="bg-surface-850 border border-zinc-800/80 rounded-2xl p-3.5">
+                    <p class="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">Best Est. 1RM</p>
+                    <p id="kpi-best-1rm" class="text-xl font-extrabold text-blue-400 tabular-nums mt-1">—</p>
+                    <p class="text-[11px] text-zinc-500 mt-0.5">Epley formula</p>
+                </div>
+                <div class="bg-surface-850 border border-zinc-800/80 rounded-2xl p-3.5">
+                    <p class="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">Overload Delta</p>
+                    <p id="kpi-delta" class="text-xl font-extrabold text-emerald-400 tabular-nums mt-1">—</p>
+                    <p id="kpi-delta-sub" class="text-[11px] text-zinc-500 mt-0.5">vs. previous session</p>
+                </div>
+                <div class="bg-surface-850 border border-zinc-800/80 rounded-2xl p-3.5">
+                    <p class="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">Sessions Logged</p>
+                    <p id="kpi-sessions" class="text-xl font-extrabold text-white tabular-nums mt-1">0</p>
+                    <p class="text-[11px] text-zinc-500 mt-0.5">Total entries</p>
+                </div>
+            </div>
+
+            <!-- Main Line Chart Card -->
+            <div class="bg-surface-850 border border-zinc-800/80 rounded-2xl p-4 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 id="chart-title" class="text-sm font-bold text-white">Progress Trend</h3>
+                    <!-- Metric Toggle Pills -->
+                    <div class="flex items-center gap-1 bg-surface-950 p-1 rounded-xl border border-zinc-800 overflow-x-auto no-scrollbar">
+                        <button onclick="setChartMetric('topWeight')" id="metric-topWeight" class="metric-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">Top Weight</button>
+                        <button onclick="setChartMetric('est1RM')" id="metric-est1RM" class="metric-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">Est. 1RM</button>
+                        <button onclick="setChartMetric('volume')" id="metric-volume" class="metric-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">Volume</button>
+                        <button onclick="setChartMetric('totalReps')" id="metric-totalReps" class="metric-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition">Total Reps</button>
+                    </div>
+                </div>
+                <div class="relative h-64 sm:h-72 w-full">
+                    <canvas id="overload-chart"></canvas>
+                    <div id="overload-empty" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center p-4">
+                        <p class="text-sm font-semibold text-zinc-300">No sessions logged for this exercise yet</p>
+                        <p class="text-xs text-zinc-500 mt-1">Log a workout or load demo data to see your overload curve.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Weekly Working Sets by Muscle Group -->
+            <div class="bg-surface-850 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Weekly Working Sets by Muscle Group</h3>
+                        <p class="text-xs text-zinc-400">Completed sets logged over the past 7 days</p>
+                    </div>
+                </div>
+                <div class="relative h-64 w-full">
+                    <canvas id="weekly-sets-chart"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: HISTORY & SETTINGS ==================== -->
+        <section id="view-history" class="hidden space-y-4">
+            <!-- Data Management & Settings Card -->
+            <div class="bg-surface-850 border border-zinc-800/80 rounded-2xl p-4 space-y-4">
+                <div>
+                    <h2 class="text-lg font-bold text-white">Settings & Data</h2>
+                    <p class="text-xs text-zinc-400">Manage your workout data, backup JSON, or customize exercises</p>
+                </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <button onclick="loadDemoData()" class="px-3 py-2.5 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-blue-400 text-xs font-semibold transition">
+                        Load Demo Data
+                    </button>
+                    <button onclick="openExportModal()" class="px-3 py-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-zinc-700 text-zinc-200 text-xs font-semibold transition">
+                        Export JSON
+                    </button>
+                    <button onclick="openImportModal()" class="px-3 py-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-zinc-700 text-zinc-200 text-xs font-semibold transition">
+                        Import JSON
+                    </button>
+                    <button onclick="confirmClearAllData()" class="px-3 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-rose-400 text-xs font-semibold transition">
+                        Clear All Data
+                    </button>
+                </div>
+            </div>
+
+            <!-- Customize Exercises (Rename or Add) -->
+            <div class="bg-surface-850 border border-zinc-800/80 rounded-2xl p-4 space-y-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h3 class="text-base font-bold text-white">Customize Exercises</h3>
+                        <p class="text-xs text-zinc-400">Rename any exercise or add a new lift</p>
+                    </div>
+                    <button onclick="openAddExerciseModal()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">
+                        + Add Exercise
+                    </button>
+                </div>
+
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <select id="rename-exercise-select" class="flex-1 bg-surface-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                        <!-- Populated by JS -->
+                    </select>
+                    <input type="text" id="rename-exercise-input" placeholder="New exercise name..." class="flex-1 bg-surface-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                    <button onclick="renameSelectedExercise()" class="px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 border border-zinc-700 text-white text-xs font-semibold transition">
+                        Rename
+                    </button>
+                </div>
+            </div>
+
+            <!-- Chronological Workout History -->
+            <div class="bg-surface-850 border border-zinc-800/80 rounded-2xl p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-base font-bold text-white">Workout History</h3>
+                    <span id="history-count-badge" class="text-xs font-semibold text-zinc-400">0 sessions</span>
+                </div>
+                <div id="history-list" class="space-y-3">
+                    <!-- Injected by JS -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation Bar -->
+    <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface-950/95 backdrop-blur-md border-t border-zinc-800 px-2 py-2 flex items-center justify-around">
+        <button onclick="switchTab('logger')" id="mob-tab-logger" class="mob-nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-xs font-medium transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+            <span>Workout</span>
+        </button>
+        <button onclick="switchTab('graphs')" id="mob-tab-graphs" class="mob-nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-xs font-medium transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z"/></svg>
+            <span>Graphs</span>
+        </button>
+        <button onclick="switchTab('history')" id="mob-tab-history" class="mob-nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-xs font-medium transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+            <span>History</span>
+        </button>
+    </nav>
+
+    <!-- Export JSON Modal -->
+    <div id="export-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-surface-850 border border-zinc-700 rounded-2xl max-w-lg w-full p-5 space-y-3.5 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-white">Export Workout Data (JSON)</h3>
+                    <p class="text-xs text-zinc-400 mt-0.5">Compact mode shrinks backups by ~70% for smooth mobile pasting.</p>
+                </div>
+                <button onclick="closeExportModal()" class="text-zinc-400 hover:text-white text-xl leading-none px-1">&times;</button>
+            </div>
+
+            <!-- Range & Compact Controls -->
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-1 bg-surface-950 p-1 rounded-xl border border-zinc-800">
+                    <button onclick="setExportRange('all')" id="export-range-all" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Full Backup</button>
+                    <button onclick="setExportRange('30d')" id="export-range-30d" class="px-2.5 py-1 rounded-lg text-xs font-semibold transition">Last 30 Days</button>
+                </div>
+                <label class="flex items-center gap-1.5 text-xs font-medium text-zinc-300 cursor-pointer select-none">
+                    <input type="checkbox" id="export-compact-toggle" checked onchange="refreshExportTextarea()" class="accent-blue-600 rounded">
+                    <span>Compact JSON</span>
+                </label>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] text-zinc-400 px-0.5 tabular-nums">
+                <span id="export-stats-label">0 logs</span>
+                <span id="export-size-label">0 KB</span>
+            </div>
+
+            <textarea id="export-json-text" readonly rows="7" onclick="this.select()" class="w-full bg-surface-950 border border-zinc-700 rounded-xl p-3 text-[11px] font-mono text-zinc-300 focus:outline-none focus:border-blue-500 resize-none"></textarea>
+
+            <div class="flex flex-wrap items-center justify-end gap-2">
+                <button onclick="closeExportModal()" class="px-3 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-zinc-300 text-xs font-semibold transition">Close</button>
+                <button onclick="copyLast30DaysJson()" class="px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 text-xs font-semibold transition">Copy Last 30 Days</button>
+                <button onclick="copyExportJson()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">Copy JSON</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Import JSON Modal -->
+    <div id="import-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-surface-850 border border-zinc-700 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-white">Import Workout Data</h3>
+                    <p class="text-xs text-zinc-400 mt-0.5">Upload a .json backup file or paste exported JSON below.</p>
+                </div>
+                <button onclick="closeImportModal()" class="text-zinc-400 hover:text-white text-xl leading-none px-1">&times;</button>
+            </div>
+            <div>
+                <label class="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-surface-800 hover:bg-surface-700 border border-dashed border-zinc-600 text-zinc-200 text-xs font-semibold cursor-pointer transition">
+                    <svg class="w-4 h-4 text-blue-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                    <span>Choose .json File</span>
+                    <input type="file" id="import-file" accept=".json,application/json" onchange="importData(event)" class="hidden">
+                </label>
+            </div>
+            <div class="flex items-center gap-2 text-[11px] text-zinc-500">
+                <div class="h-px bg-zinc-800 flex-1"></div>
+                <span>OR PASTE JSON</span>
+                <div class="h-px bg-zinc-800 flex-1"></div>
+            </div>
+            <textarea id="import-json-text" rows="6" placeholder='Paste exported JSON here...' class="w-full bg-surface-950 border border-zinc-700 rounded-xl p-3 text-[11px] font-mono text-zinc-200 focus:outline-none focus:border-blue-500 resize-none"></textarea>
+            <div class="flex justify-end gap-2">
+                <button onclick="closeImportModal()" class="px-3.5 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-zinc-300 text-xs font-semibold transition">Cancel</button>
+                <button onclick="importPastedJson()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">Import Pasted JSON</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Add Exercise Modal -->
+    <div id="add-exercise-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-surface-850 border border-zinc-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-white">Add New Exercise</h3>
+                <button onclick="closeAddExerciseModal()" class="text-zinc-400 hover:text-white text-lg leading-none">&times;</button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">Exercise Name</label>
+                    <input type="text" id="new-ex-name" placeholder="e.g., Bulgarian Split Squat" class="w-full bg-surface-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1">Muscle Group</label>
+                    <select id="new-ex-group" class="w-full bg-surface-950 border border-zinc-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:border-blue-500">
+                        <option value="Chest">Chest</option>
+                        <option value="Back">Back</option>
+                        <option value="Shoulders">Shoulders</option>
+                        <option value="Biceps">Biceps</option>
+                        <option value="Triceps">Triceps</option>
+                        <option value="Forearms">Forearms</option>
+                        <option value="Legs">Legs</option>
+                        <option value="Abs">Abs</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-medium text-zinc-400 mb-1.5">Assign to Days</label>
+                    <div id="new-ex-days" class="flex flex-wrap gap-1.5">
+                        <!-- Checkboxes injected by JS -->
+                    </div>
+                </div>
+            </div>
+            <div class="flex justify-end gap-2 pt-2">
+                <button onclick="closeAddExerciseModal()" class="px-4 py-2 rounded-xl bg-surface-800 text-zinc-300 text-xs font-semibold">Cancel</button>
+                <button onclick="submitNewExercise()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold">Add Exercise</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Confirmation Modal (replaces confirm()) -->
+    <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-surface-850 border border-zinc-700 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
+            <h3 id="confirm-title" class="text-base font-bold text-white">Confirm Action</h3>
+            <p id="confirm-message" class="text-xs text-zinc-400 leading-relaxed">Are you sure?</p>
+            <div class="flex justify-end gap-2 pt-1">
+                <button onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl bg-surface-800 hover:bg-surface-700 text-zinc-300 text-xs font-semibold">Cancel</button>
+                <button id="confirm-ok-btn" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-16 right-4 z-50 transform translate-y-[-20px] opacity-0 pointer-events-none transition-all duration-300">
+        <div id="toast-inner" class="px-4 py-2.5 rounded-xl bg-surface-800 border border-zinc-700 shadow-2xl text-xs font-semibold text-white flex items-center gap-2">
+            <span id="toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="toast-msg">Saved!</span>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================================
+           1. DEFAULT SCHEDULE & PRE-LOADED WORKOUT DATA (Dec 14 - Dec 23)
+           ========================================================================= */
+        const DAYS = [
+            { key: 'Mon', label: 'Monday', short: 'Mon' },
+            { key: 'Tue', label: 'Tuesday', short: 'Tue' },
+            { key: 'Wed', label: 'Wednesday', short: 'Wed' },
+            { key: 'Thu', label: 'Thursday', short: 'Thu' },
+            { key: 'Fri', label: 'Friday', short: 'Fri' },
+            { key: 'Sat', label: 'Saturday', short: 'Sat' },
+            { key: 'Sun', label: 'Sunday', short: 'Sun' }
+        ];
+
+        const ALL_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+        const MUSCLE_GROUPS = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Legs', 'Abs'];
+
+        const DEFAULT_EXERCISES = [
+            // Chest (Mon, Thu)
+            { id: 'chest_bench', name: 'Bench', muscleGroup: 'Chest', days: ['Mon', 'Thu'] },
+            { id: 'chest_incline_bench', name: 'Incline Bench', muscleGroup: 'Chest', days: ['Mon', 'Thu'] },
+            { id: 'chest_smith_incline', name: 'Smith Incline Bench', muscleGroup: 'Chest', days: ['Mon', 'Thu'] },
+            { id: 'chest_flys', name: 'Flys', muscleGroup: 'Chest', days: ['Mon', 'Thu'] },
+            { id: 'chest_db_pullover', name: 'Dumbbell Pullover', muscleGroup: 'Chest', days: ['Mon', 'Thu'] },
+
+            // Shoulders (Mon, Thu) + Weight-Only Rear Delt (Wed)
+            { id: 'sh_press_db', name: 'Shoulder Press Dumbbells', muscleGroup: 'Shoulders', days: ['Mon', 'Thu'] },
+            { id: 'sh_press_mach', name: 'Shoulder Press Machine', muscleGroup: 'Shoulders', days: ['Mon', 'Thu'] },
+            { id: 'sh_lat_raise', name: 'Lateral Raise', muscleGroup: 'Shoulders', days: ['Mon', 'Thu'] },
+            { id: 'sh_front_raise', name: 'Front Raises', muscleGroup: 'Shoulders', days: ['Mon', 'Thu'] },
+            { id: 'sh_rear_delt', name: 'Rear Delt Flys (Back of Shoulder)', muscleGroup: 'Shoulders', days: ['Mon', 'Thu'] },
+            { id: 'sh_wed_rear_delt', name: 'Rear Delt', muscleGroup: 'Shoulders', days: ['Wed'], weightOnly: true, defaultSets: 3 },
+
+            // Triceps (Mon, Thu)
+            { id: 'tri_sa_skull', name: 'Single Arm Skull Crushers', muscleGroup: 'Triceps', days: ['Mon', 'Thu'] },
+            { id: 'tri_jm_press', name: 'JM Press', muscleGroup: 'Triceps', days: ['Mon', 'Thu'] },
+            { id: 'tri_rope_pulls', name: 'Rope Pulls', muscleGroup: 'Triceps', days: ['Mon', 'Thu'] },
+            { id: 'tri_sa_rope', name: 'Single Arm Rope Pulls', muscleGroup: 'Triceps', days: ['Mon', 'Thu'] },
+
+            // Back (Tue, Sat)
+            { id: 'back_lat_pull', name: 'Lat Pulldowns', muscleGroup: 'Back', days: ['Tue', 'Sat'] },
+            { id: 'back_machine', name: 'Back Machine', muscleGroup: 'Back', days: ['Tue', 'Sat'] },
+            { id: 'back_rev_flys', name: 'Reverse Flys', muscleGroup: 'Back', days: ['Tue', 'Sat'] },
+            { id: 'back_seated_rows', name: 'Cable Seated Rows', muscleGroup: 'Back', days: ['Tue', 'Sat'] },
+
+            // Biceps (Tue, Sat)
+            { id: 'bi_preacher', name: 'Preacher Curl', muscleGroup: 'Biceps', days: ['Tue', 'Sat'] },
+            { id: 'bi_outward', name: 'Outward Curl', muscleGroup: 'Biceps', days: ['Tue', 'Sat'] },
+            { id: 'bi_inward', name: 'Inward Curl', muscleGroup: 'Biceps', days: ['Tue', 'Sat'] },
+            { id: 'bi_incline', name: 'Incline Curl', muscleGroup: 'Biceps', days: ['Tue', 'Sat'] },
+
+            // Forearms (Tue, Sat full + Mon, Wed, Thu quick 2-set weight-only)
+            { id: 'fa_inward_knee', name: 'Inward Knee Forearms', muscleGroup: 'Forearms', days: ['Tue', 'Sat'] },
+            { id: 'fa_outward_knee', name: 'Outward Knee Forearms', muscleGroup: 'Forearms', days: ['Tue', 'Sat'] },
+            { id: 'fa_cable_down', name: 'Cable Forearms Downwards', muscleGroup: 'Forearms', days: ['Tue', 'Sat'] },
+            { id: 'fa_custom', name: 'Elbow Forearms', muscleGroup: 'Forearms', days: ['Tue', 'Sat'] },
+            { id: 'fa_hammer', name: 'Hammer Curls', muscleGroup: 'Forearms', days: ['Tue', 'Sat'] },
+            { id: 'fa_quick_inward', name: 'Inwards Forearms', muscleGroup: 'Forearms', days: ['Mon', 'Wed', 'Thu'], weightOnly: true, defaultSets: 2 },
+            { id: 'fa_quick_outward', name: 'Outward Forearms', muscleGroup: 'Forearms', days: ['Mon', 'Wed', 'Thu'], weightOnly: true, defaultSets: 2 },
+
+            // Legs (Wed)
+            { id: 'leg_in_hip', name: 'Inward Hip Abduction', muscleGroup: 'Legs', days: ['Wed'] },
+            { id: 'leg_out_hip', name: 'Outward Hip Abduction', muscleGroup: 'Legs', days: ['Wed'] },
+            { id: 'leg_press', name: 'Leg Press', muscleGroup: 'Legs', days: ['Wed'] },
+            { id: 'leg_ext', name: 'Leg Extensions', muscleGroup: 'Legs', days: ['Wed'] },
+            { id: 'leg_curls', name: 'Leg Curls', muscleGroup: 'Legs', days: ['Wed'] },
+            { id: 'leg_ext_calf', name: 'Leg Extensions Inward Calf', muscleGroup: 'Legs', days: ['Wed'] },
+            { id: 'leg_hack_squat', name: 'Hack Squat Machine', muscleGroup: 'Legs', days: ['Wed'] },
+
+            // Abs (Everyday)
+            { id: 'abs_cable_crunch', name: 'Cable Crunches', muscleGroup: 'Abs', days: ALL_DAYS },
+            { id: 'abs_mach_crunch', name: 'Machine Crunches', muscleGroup: 'Abs', days: ALL_DAYS },
+            { id: 'abs_oblique_mach', name: 'Oblique Machine Crunch', muscleGroup: 'Abs', days: ALL_DAYS },
+            { id: 'abs_weighted_oblique', name: 'Weighted Obliques', muscleGroup: 'Abs', days: ALL_DAYS },
+            { id: 'abs_dragon_flys', name: 'Dragon Flys', muscleGroup: 'Abs', days: ALL_DAYS },
+            { id: 'abs_leg_raises', name: 'Leg Raises', muscleGroup: 'Abs', days: ALL_DAYS },
+            { id: 'abs_leg_raises_sup', name: 'Leg Raises Supported', muscleGroup: 'Abs', days: ALL_DAYS }
+        ];
+
+        const DEFAULT_LOGS = [
+            // Mon 12/14/26
+            { id: 'log_20261214_fa_in', date: '2026-12-14', exerciseId: 'fa_quick_inward', sets: [{ weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }], timestamp: 1797256800001 },
+            { id: 'log_20261214_fa_out', date: '2026-12-14', exerciseId: 'fa_quick_outward', sets: [{ weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }], timestamp: 1797256800002 },
+            { id: 'log_20261214_bench', date: '2026-12-14', exerciseId: 'chest_bench', sets: [{ weight: 225, reps: 0, completed: true }], timestamp: 1797256800003 },
+            { id: 'log_20261214_incline', date: '2026-12-14', exerciseId: 'chest_incline_bench', sets: [{ weight: 155, reps: 0, completed: true }], timestamp: 1797256800004 },
+            { id: 'log_20261214_flys', date: '2026-12-14', exerciseId: 'chest_flys', sets: [{ weight: 295, reps: 0, completed: true }], timestamp: 1797256800005 },
+            { id: 'log_20261214_reardelt', date: '2026-12-14', exerciseId: 'sh_rear_delt', sets: [{ weight: 100, reps: 0, completed: true }], timestamp: 1797256800006 },
+            { id: 'log_20261214_latraise', date: '2026-12-14', exerciseId: 'sh_lat_raise', sets: [{ weight: 25, reps: 0, completed: true }], timestamp: 1797256800007 },
+            { id: 'log_20261214_frontraise', date: '2026-12-14', exerciseId: 'sh_front_raise', sets: [{ weight: 15, reps: 0, completed: true }], timestamp: 1797256800008 },
+            { id: 'log_20261214_shpressdb', date: '2026-12-14', exerciseId: 'sh_press_db', sets: [{ weight: 55, reps: 0, completed: true }], timestamp: 1797256800009 },
+            { id: 'log_20261214_jm', date: '2026-12-14', exerciseId: 'tri_jm_press', sets: [{ weight: 155, reps: 0, completed: true }], timestamp: 1797256800010 },
+            { id: 'log_20261214_skull', date: '2026-12-14', exerciseId: 'tri_sa_skull', sets: [{ weight: 50, reps: 0, completed: true }], timestamp: 1797256800011 },
+            { id: 'log_20261214_rope', date: '2026-12-14', exerciseId: 'tri_rope_pulls', sets: [{ weight: 60, reps: 0, completed: true }], timestamp: 1797256800012 },
+            { id: 'log_20261214_abmach', date: '2026-12-14', exerciseId: 'abs_mach_crunch', sets: [{ weight: 45, reps: 0, completed: true }], timestamp: 1797256800013 },
+            { id: 'log_20261214_legraise', date: '2026-12-14', exerciseId: 'abs_leg_raises', sets: [{ weight: 0, reps: 8, completed: true }], timestamp: 1797256800014 },
+            { id: 'log_20261214_oblique', date: '2026-12-14', exerciseId: 'abs_oblique_mach', sets: [{ weight: 30, reps: 0, completed: true }], timestamp: 1797256800015 },
+
+            // Tue 12/15/26 (corrected Biceps weights)
+            { id: 'log_20261215_fa_in', date: '2026-12-15', exerciseId: 'fa_quick_inward', sets: [{ weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }], timestamp: 1797343200001 },
+            { id: 'log_20261215_fa_out', date: '2026-12-15', exerciseId: 'fa_quick_outward', sets: [{ weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }], timestamp: 1797343200002 },
+            { id: 'log_20261215_preacher', date: '2026-12-15', exerciseId: 'bi_preacher', sets: [{ weight: 60, reps: 0, completed: true }], timestamp: 1797343200003 },
+            { id: 'log_20261215_outward', date: '2026-12-15', exerciseId: 'bi_outward', sets: [{ weight: 50, reps: 0, completed: true }], timestamp: 1797343200004 },
+            { id: 'log_20261215_hammer', date: '2026-12-15', exerciseId: 'fa_hammer', sets: [{ weight: 25, reps: 0, completed: true }], timestamp: 1797343200005 },
+            { id: 'log_20261215_revflys', date: '2026-12-15', exerciseId: 'back_rev_flys', sets: [{ weight: 110, reps: 0, completed: true }], timestamp: 1797343200006 },
+            { id: 'log_20261215_backmach', date: '2026-12-15', exerciseId: 'back_machine', sets: [{ weight: 135, reps: 0, completed: true }], timestamp: 1797343200007 },
+            { id: 'log_20261215_latpull', date: '2026-12-15', exerciseId: 'back_lat_pull', sets: [{ weight: 100, reps: 0, completed: true }], timestamp: 1797343200008 },
+
+            // Wed 12/16/26
+            { id: 'log_20261216_fa_in', date: '2026-12-16', exerciseId: 'fa_quick_inward', sets: [{ weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }], timestamp: 1797429600001 },
+            { id: 'log_20261216_fa_out', date: '2026-12-16', exerciseId: 'fa_quick_outward', sets: [{ weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }], timestamp: 1797429600002 },
+            { id: 'log_20261216_reardelt', date: '2026-12-16', exerciseId: 'sh_wed_rear_delt', sets: [{ weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }], timestamp: 1797429600003 },
+            { id: 'log_20261216_hipin', date: '2026-12-16', exerciseId: 'leg_in_hip', sets: [{ weight: 60, reps: 0, completed: true }], timestamp: 1797429600004 },
+            { id: 'log_20261216_hipout', date: '2026-12-16', exerciseId: 'leg_out_hip', sets: [{ weight: 30, reps: 0, completed: true }], timestamp: 1797429600005 },
+            { id: 'log_20261216_legpress', date: '2026-12-16', exerciseId: 'leg_press', sets: [{ weight: 90, reps: 0, completed: true }], timestamp: 1797429600006 },
+            { id: 'log_20261216_legcurls', date: '2026-12-16', exerciseId: 'leg_curls', sets: [{ weight: 125, reps: 20, completed: true }], timestamp: 1797429600007 },
+
+            // Fri 12/18/26
+            { id: 'log_20261218_fa_in', date: '2026-12-18', exerciseId: 'fa_quick_inward', sets: [{ weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }], timestamp: 1797602400001 },
+            { id: 'log_20261218_fa_out', date: '2026-12-18', exerciseId: 'fa_quick_outward', sets: [{ weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }], timestamp: 1797602400002 },
+            { id: 'log_20261218_bench', date: '2026-12-18', exerciseId: 'chest_bench', sets: [{ weight: 225, reps: 0, completed: true }], timestamp: 1797602400003 },
+            { id: 'log_20261218_smithinc', date: '2026-12-18', exerciseId: 'chest_smith_incline', sets: [{ weight: 230, reps: 0, completed: true }], timestamp: 1797602400004 },
+            { id: 'log_20261218_flys', date: '2026-12-18', exerciseId: 'chest_flys', sets: [{ weight: 295, reps: 0, completed: true }], timestamp: 1797602400005 },
+            { id: 'log_20261218_reardelt', date: '2026-12-18', exerciseId: 'sh_rear_delt', sets: [{ weight: 160, reps: 0, completed: true }], timestamp: 1797602400006 },
+            { id: 'log_20261218_latraise', date: '2026-12-18', exerciseId: 'sh_lat_raise', sets: [{ weight: 20, reps: 0, completed: true }], timestamp: 1797602400007 },
+            { id: 'log_20261218_frontraise', date: '2026-12-18', exerciseId: 'sh_front_raise', sets: [{ weight: 20, reps: 0, completed: true }], timestamp: 1797602400008 },
+            { id: 'log_20261218_shpressm', date: '2026-12-18', exerciseId: 'sh_press_mach', sets: [{ weight: 65, reps: 0, completed: true }], timestamp: 1797602400009 },
+            { id: 'log_20261218_jm', date: '2026-12-18', exerciseId: 'tri_jm_press', sets: [{ weight: 155, reps: 0, completed: true }], timestamp: 1797602400010 },
+            { id: 'log_20261218_skull', date: '2026-12-18', exerciseId: 'tri_sa_skull', sets: [{ weight: 50, reps: 0, completed: true }], timestamp: 1797602400011 },
+            { id: 'log_20261218_rope', date: '2026-12-18', exerciseId: 'tri_rope_pulls', sets: [{ weight: 35, reps: 0, completed: true }], timestamp: 1797602400012 },
+            { id: 'log_20261218_abmach', date: '2026-12-18', exerciseId: 'abs_mach_crunch', sets: [{ weight: 45, reps: 0, completed: true }], timestamp: 1797602400013 },
+            { id: 'log_20261218_legraise', date: '2026-12-18', exerciseId: 'abs_leg_raises', sets: [{ weight: 0, reps: 8, completed: true }], timestamp: 1797602400014 },
+            { id: 'log_20261218_oblique', date: '2026-12-18', exerciseId: 'abs_oblique_mach', sets: [{ weight: 30, reps: 0, completed: true }], timestamp: 1797602400015 },
+
+            // Sat 12/19/26
+            { id: 'log_20261219_backmach', date: '2026-12-19', exerciseId: 'back_machine', sets: [{ weight: 135, reps: 0, completed: true }], timestamp: 1797688800001 },
+            { id: 'log_20261219_revflys', date: '2026-12-19', exerciseId: 'back_rev_flys', sets: [{ weight: 160, reps: 0, completed: true }], timestamp: 1797688800002 },
+            { id: 'log_20261219_latpull', date: '2026-12-19', exerciseId: 'back_lat_pull', sets: [{ weight: 100, reps: 0, completed: true }], timestamp: 1797688800003 },
+            { id: 'log_20261219_preacher', date: '2026-12-19', exerciseId: 'bi_preacher', sets: [{ weight: 75, reps: 0, completed: true }], timestamp: 1797688800004 },
+            { id: 'log_20261219_outward', date: '2026-12-19', exerciseId: 'bi_outward', sets: [{ weight: 50, reps: 0, completed: true }], timestamp: 1797688800005 },
+            { id: 'log_20261219_inward', date: '2026-12-19', exerciseId: 'bi_inward', sets: [{ weight: 25, reps: 0, completed: true }], timestamp: 1797688800006 },
+            { id: 'log_20261219_faout', date: '2026-12-19', exerciseId: 'fa_outward_knee', sets: [{ weight: 35, reps: 0, completed: true }], timestamp: 1797688800007 },
+            { id: 'log_20261219_fain', date: '2026-12-19', exerciseId: 'fa_inward_knee', sets: [{ weight: 27, reps: 0, completed: true }], timestamp: 1797688800008 },
+            { id: 'log_20261219_faelbow', date: '2026-12-19', exerciseId: 'fa_custom', sets: [{ weight: 22, reps: 0, completed: true }], timestamp: 1797688800009 },
+
+            // Tue 12/22/26
+            { id: 'log_20261222_fa_in', date: '2026-12-22', exerciseId: 'fa_quick_inward', sets: [{ weight: 25, reps: 0, completed: true }, { weight: 25, reps: 0, completed: true }], timestamp: 1797948000001 },
+            { id: 'log_20261222_fa_out', date: '2026-12-22', exerciseId: 'fa_quick_outward', sets: [{ weight: 25, reps: 0, completed: true }, { weight: 25, reps: 0, completed: true }], timestamp: 1797948000002 },
+            { id: 'log_20261222_frontraise', date: '2026-12-22', exerciseId: 'sh_front_raise', sets: [{ weight: 20, reps: 0, completed: true }], timestamp: 1797948000003 },
+            { id: 'log_20261222_abcable', date: '2026-12-22', exerciseId: 'abs_cable_crunch', sets: [{ weight: 40, reps: 0, completed: true }], timestamp: 1797948000004 },
+            { id: 'log_20261222_oblique', date: '2026-12-22', exerciseId: 'abs_oblique_mach', sets: [{ weight: 30, reps: 0, completed: true }], timestamp: 1797948000005 },
+            { id: 'log_20261222_legraise', date: '2026-12-22', exerciseId: 'abs_leg_raises', sets: [{ weight: 0, reps: 12, completed: true }], timestamp: 1797948000006 },
+            { id: 'log_20261222_flys', date: '2026-12-22', exerciseId: 'chest_flys', sets: [{ weight: 300, reps: 0, completed: true }], timestamp: 1797948000007 },
+            { id: 'log_20261222_revflys', date: '2026-12-22', exerciseId: 'back_rev_flys', sets: [{ weight: 110, reps: 0, completed: true }], timestamp: 1797948000008 },
+            { id: 'log_20261222_incline', date: '2026-12-22', exerciseId: 'chest_incline_bench', sets: [{ weight: 135, reps: 0, completed: true }], timestamp: 1797948000009 },
+            { id: 'log_20261222_shpressm', date: '2026-12-22', exerciseId: 'sh_press_mach', sets: [{ weight: 100, reps: 0, completed: true }], timestamp: 1797948000010 },
+            { id: 'log_20261222_sarope', date: '2026-12-22', exerciseId: 'tri_sa_rope', sets: [{ weight: 45, reps: 0, completed: true }], timestamp: 1797948000011 },
+            { id: 'log_20261222_skull', date: '2026-12-22', exerciseId: 'tri_sa_skull', sets: [{ weight: 50, reps: 0, completed: true }], timestamp: 1797948000012 },
+            { id: 'log_20261222_preacher', date: '2026-12-22', exerciseId: 'bi_preacher', sets: [{ weight: 70, reps: 0, completed: true }], timestamp: 1797948000013 },
+            { id: 'log_20261222_outward', date: '2026-12-22', exerciseId: 'bi_outward', sets: [{ weight: 50, reps: 0, completed: true }], timestamp: 1797948000014 },
+            { id: 'log_20261222_latpull', date: '2026-12-22', exerciseId: 'back_lat_pull', sets: [{ weight: 100, reps: 0, completed: true }], timestamp: 1797948000015 },
+
+            // Wed 12/23/26
+            { id: 'log_20261223_fa_in', date: '2026-12-23', exerciseId: 'fa_quick_inward', sets: [{ weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }], timestamp: 1798034400001 },
+            { id: 'log_20261223_fa_out', date: '2026-12-23', exerciseId: 'fa_quick_outward', sets: [{ weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }], timestamp: 1798034400002 },
+            { id: 'log_20261223_reardelt', date: '2026-12-23', exerciseId: 'sh_wed_rear_delt', sets: [{ weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }, { weight: 0, reps: 0, completed: true }], timestamp: 1798034400003 },
+            { id: 'log_20261223_hipin', date: '2026-12-23', exerciseId: 'leg_in_hip', sets: [{ weight: 60, reps: 0, completed: true }], timestamp: 1798034400004 },
+            { id: 'log_20261223_hipout', date: '2026-12-23', exerciseId: 'leg_out_hip', sets: [{ weight: 30, reps: 0, completed: true }], timestamp: 1798034400005 },
+            { id: 'log_20261223_legpress', date: '2026-12-23', exerciseId: 'leg_press', sets: [{ weight: 90, reps: 0, completed: true }], timestamp: 1798034400006 },
+            { id: 'log_20261223_legcurls', date: '2026-12-23', exerciseId: 'leg_curls', sets: [{ weight: 125, reps: 20, completed: true }], timestamp: 1798034400007 }
+        ];
+
+        const STORAGE_EX_KEY = 'overloados_exercises_v3';
+        const STORAGE_LOG_KEY = 'overloados_logs_v2';
+
+        /* =========================================================================
+           2. APPLICATION STATE
+           ========================================================================= */
+        let exercises = [];
+        let logs = [];
+        let activeTab = 'logger';
+        let selectedDay = getTodayDayKey();
+        let selectedDate = getTodayDateStr();
+        let draftSets = {}; // { exerciseId: [{ weight, reps, completed }] }
+        let collapsedGroups = { Abs: true }; // Collapse Everyday Abs by default
+        let extraDayExercises = []; // For logging extra exercises on Rest days
+
+        // Graph state
+        let currentMetric = 'topWeight';
+        let graphMuscleFilter = 'All';
+        let overloadChartInstance = null;
+        let weeklySetsChartInstance = null;
+
+        // Rest Timer state
+        let timerTotalSeconds = 90;
+        let timerRemaining = 90;
+        let timerInterval = null;
+        let timerRunning = false;
+
+        /* =========================================================================
+           3. UTILITIES & MATH
+           ========================================================================= */
+        function getTodayDayKey() {
+            const map = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+            return map[new Date().getDay()];
+        }
+
+        function getTodayDateStr() {
+            const d = new Date();
+            const year = d.getFullYear();
+            const month = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${year}-${month}-${day}`;
+        }
+
+        function calcEst1RM(weight, reps) {
+            const w = parseFloat(weight) || 0;
+            const r = parseInt(reps, 10) || 0;
+            if (w <= 0 || r <= 0) return 0;
+            if (r === 1) return w;
+            return Math.round(w * (1 + r / 30));
+        }
+
+        function calcSessionMetrics(sets, weightOnly = false) {
+            const isWeightOnly = weightOnly || (sets.length > 0 && sets.every(s => (parseInt(s.reps, 10) || 0) === 0 && (s.completed || (parseFloat(s.weight) || 0) > 0)));
+            const validSets = isWeightOnly
+                ? sets.filter(s => s.completed || (parseFloat(s.weight) || 0) > 0)
+                : sets.filter(s => (parseInt(s.reps, 10) || 0) > 0);
+            let topWeight = 0;
+            let best1RM = 0;
+            let volume = 0;
+            let totalReps = 0;
+            validSets.forEach(s => {
+                const w = parseFloat(s.weight) || 0;
+                const r = parseInt(s.reps, 10) || 0;
+                if (w > topWeight) topWeight = w;
+                if (!isWeightOnly) {
+                    const est = calcEst1RM(w, r);
+                    if (est > best1RM) best1RM = est;
+                    volume += w * r;
+                    totalReps += r;
+                }
+            });
+            return { topWeight, best1RM, volume: Math.round(volume), totalReps, setCount: validSets.length };
+        }
+
+        function getExerciseHistory(exerciseId, excludeDate = null) {
+            return logs
+                .filter(l => l.exerciseId === exerciseId && (excludeDate ? l.date !== excludeDate : true))
+                .sort((a, b) => a.date.localeCompare(b.date) || a.timestamp - b.timestamp);
+        }
+
+        function getExercisePRs(exerciseId, excludeDate = null) {
+            const hist = getExerciseHistory(exerciseId, excludeDate);
+            let maxWeight = 0;
+            let max1RM = 0;
+            hist.forEach(entry => {
+                const m = calcSessionMetrics(entry.sets);
+                if (m.topWeight > maxWeight) maxWeight = m.topWeight;
+                if (m.best1RM > max1RM) max1RM = m.best1RM;
+            });
+            return { maxWeight, max1RM };
+        }
+
+        function formatDateShort(dateStr) {
+            const parts = dateStr.split('-');
+            if (parts.length !== 3) return dateStr;
+            const d = new Date(parts[0], parts[1] - 1, parts[2]);
+            return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const dot = document.getElementById('toast-dot');
+            const text = document.getElementById('toast-msg');
+            text.textContent = msg;
+            dot.className = `w-2 h-2 rounded-full ${isError ? 'bg-rose-500' : 'bg-emerald-400'}`;
+            toast.classList.remove('translate-y-[-20px]', 'opacity-0', 'pointer-events-none');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => {
+                toast.classList.add('translate-y-[-20px]', 'opacity-0', 'pointer-events-none');
+            }, 2600);
+        }
+
+        /* =========================================================================
+           4. STORAGE PERSISTENCE
+           ========================================================================= */
+        function loadStorage() {
+            try {
+                const savedEx = localStorage.getItem(STORAGE_EX_KEY);
+                exercises = savedEx !== null ? JSON.parse(savedEx) : JSON.parse(JSON.stringify(DEFAULT_EXERCISES));
+                const savedLogs = localStorage.getItem(STORAGE_LOG_KEY);
+                logs = savedLogs !== null ? JSON.parse(savedLogs) : JSON.parse(JSON.stringify(DEFAULT_LOGS));
+            } catch (e) {
+                console.error('Storage load error:', e);
+                exercises = JSON.parse(JSON.stringify(DEFAULT_EXERCISES));
+                logs = JSON.parse(JSON.stringify(DEFAULT_LOGS));
+            }
+        }
+
+        function saveStorage() {
+            try {
+                localStorage.setItem(STORAGE_EX_KEY, JSON.stringify(exercises));
+                localStorage.setItem(STORAGE_LOG_KEY, JSON.stringify(logs));
+                updateDemoBanner();
+            } catch (e) {
+                console.error('Storage save error:', e);
+                showToast('Error saving to localStorage', true);
+            }
+        }
+
+        function updateDemoBanner() {
+            const banner = document.getElementById('demo-banner');
+            if (logs.length === 0) {
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+
+        /* =========================================================================
+           5. NAVIGATION
+           ========================================================================= */
+        function switchTab(tab) {
+            activeTab = tab;
+            ['logger', 'graphs', 'history'].forEach(t => {
+                document.getElementById(`view-${t}`).classList.toggle('hidden', t !== tab);
+                const dBtn = document.getElementById(`desk-tab-${t}`);
+                const mBtn = document.getElementById(`mob-tab-${t}`);
+                if (t === tab) {
+                    dBtn.className = 'nav-btn px-4 py-1.5 rounded-lg text-sm font-semibold bg-blue-600 text-white shadow transition-all';
+                    mBtn.className = 'mob-nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-xs font-semibold text-blue-400 transition';
+                } else {
+                    dBtn.className = 'nav-btn px-4 py-1.5 rounded-lg text-sm font-medium text-zinc-400 hover:text-white transition-all';
+                    mBtn.className = 'mob-nav-btn flex flex-col items-center gap-1 px-4 py-1 rounded-xl text-xs font-medium text-zinc-500 hover:text-zinc-300 transition';
+                }
+            });
+
+            if (tab === 'logger') renderLogger();
+            if (tab === 'graphs') renderGraphsTab();
+            if (tab === 'history') renderHistoryTab();
+        }
+
+        /* =========================================================================
+           6. WORKOUT LOGGER
+           ========================================================================= */
+        function selectDay(dayKey) {
+            selectedDay = dayKey;
+            extraDayExercises = [];
+            renderDayPills();
+            renderLogger();
+        }
+
+        function handleDateChange() {
+            selectedDate = document.getElementById('workout-date').value || getTodayDateStr();
+            draftSets = {};
+            renderLogger();
+        }
+
+        function renderDayPills() {
+            const container = document.getElementById('day-pills');
+            const todayKey = getTodayDayKey();
+            container.innerHTML = DAYS.map(d => {
+                const isSelected = d.key === selectedDay;
+                const isToday = d.key === todayKey;
+                return `
+                    <button onclick="selectDay('${d.key}')" class="relative px-3.5 py-2 rounded-xl text-xs font-semibold transition shrink-0 ${
+                        isSelected
+                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/25'
+                            : 'bg-surface-950 text-zinc-400 hover:text-white border border-zinc-800'
+                    }">
+                        ${d.short}
+                        ${isToday ? `<span class="absolute -top-1 -right-1 w-2 h-2 rounded-full ${isSelected ? 'bg-emerald-300' : 'bg-blue-500'}"></span>` : ''}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function initDraftForExercise(exId) {
+            if (draftSets[exId]) return;
+            // Check if already logged for selectedDate
+            const existing = logs.find(l => l.exerciseId === exId && l.date === selectedDate);
+            if (existing && existing.sets.length > 0) {
+                draftSets[exId] = existing.sets.map(s => ({ ...s }));
+                return;
+            }
+            // Otherwise pre-fill weight from last session as a helpful placeholder
+            const ex = exercises.find(e => e.id === exId);
+            const numSets = (ex && ex.defaultSets) ? ex.defaultSets : 3;
+            const hist = getExerciseHistory(exId);
+            const last = hist.length > 0 ? hist[hist.length - 1] : null;
+            const defaultWeight = last && last.sets.length > 0 ? last.sets[0].weight : '';
+            draftSets[exId] = Array.from({ length: numSets }, () => ({
+                weight: defaultWeight,
+                reps: '',
+                completed: false
+            }));
+        }
+
+        function renderLogger() {
+            const dayObj = DAYS.find(d => d.key === selectedDay);
+            document.getElementById('selected-day-title').textContent = `${dayObj.label} Workout`;
+
+            const dayExercises = exercises.filter(ex => ex.days.includes(selectedDay) || extraDayExercises.includes(ex.id));
+            const mainExercises = dayExercises.filter(ex => ex.muscleGroup !== 'Abs');
+            const absExercises = dayExercises.filter(ex => ex.muscleGroup === 'Abs');
+
+            const isRestDay = (selectedDay === 'Fri' || selectedDay === 'Sun');
+            const activeGroups = [...new Set(mainExercises.map(e => e.muscleGroup))];
+
+            document.getElementById('selected-day-subtitle').textContent = isRestDay
+                ? 'Rest & Recovery Day + Everyday Abs'
+                : `${activeGroups.join(', ')} & Everyday Abs`;
+
+            const container = document.getElementById('logger-groups');
+            let html = '';
+
+            // Rest Day Banner
+            if (isRestDay) {
+                html += `
+                    <div class="bg-gradient-to-br from-surface-850 to-surface-900 border border-zinc-800 rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div class="flex items-start gap-3.5">
+                            <div class="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center shrink-0">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+                            </div>
+                            <div>
+                                <h3 class="text-base font-bold text-white">Rest & Recovery Day</h3>
+                                <p class="text-xs text-zinc-400 mt-0.5">Muscles grow when you recover. Hit your Everyday Abs below or add an optional bonus lift.</p>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <select id="extra-ex-picker" class="bg-surface-950 border border-zinc-700 rounded-xl px-2.5 py-2 text-xs text-white focus:outline-none">
+                                <option value="">+ Log extra exercise...</option>
+                                ${exercises.filter(e => e.muscleGroup !== 'Abs' && !extraDayExercises.includes(e.id)).map(e => `<option value="${e.id}">${e.name} (${e.muscleGroup})</option>`).join('')}
+                            </select>
+                            <button onclick="addExtraExerciseToDay()" class="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">Add</button>
+                        </div>
+                    </div>
+                `;
+            }
+
+            // Render Main Muscle Groups
+            activeGroups.forEach(group => {
+                const groupExs = mainExercises.filter(e => e.muscleGroup === group);
+                html += renderMuscleGroupSection(group, groupExs, false);
+            });
+
+            // Render Everyday Abs
+            if (absExercises.length > 0) {
+                html += renderMuscleGroupSection('Abs', absExercises, true);
+            }
+
+            container.innerHTML = html;
+            updateSessionSummary();
+        }
+
+        function addExtraExerciseToDay() {
+            const sel = document.getElementById('extra-ex-picker');
+            if (sel && sel.value) {
+                extraDayExercises.push(sel.value);
+                renderLogger();
+            }
+        }
+
+        function toggleGroupCollapse(group) {
+            collapsedGroups[group] = !collapsedGroups[group];
+            renderLogger();
+        }
+
+        function renderMuscleGroupSection(group, groupExs, isAbs) {
+            const isCollapsed = !!collapsedGroups[group];
+            const loggedCount = groupExs.filter(ex => logs.some(l => l.exerciseId === ex.id && l.date === selectedDate)).length;
+
+            return `
+                <div class="bg-surface-850/60 border border-zinc-800/80 rounded-2xl overflow-hidden">
+                    <button onclick="toggleGroupCollapse('${group}')" class="w-full px-4 py-3 flex items-center justify-between bg-surface-850 hover:bg-surface-800/80 transition">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-2.5 h-2.5 rounded-full ${isAbs ? 'bg-indigo-400' : 'bg-blue-500'}"></span>
+                            <h3 class="text-sm font-bold text-white">${isAbs ? 'Abs (Everyday)' : group}</h3>
+                            <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-950 text-zinc-400 border border-zinc-800">
+                                ${loggedCount}/${groupExs.length} logged
+                            </span>
+                        </div>
+                        <svg class="w-4 h-4 text-zinc-400 transition-transform ${isCollapsed ? '' : 'rotate-180'}" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+                        </svg>
+                    </button>
+                    ${isCollapsed ? '' : `
+                        <div class="p-3 space-y-3 border-t border-zinc-800/70">
+                            ${groupExs.map(ex => renderExerciseCard(ex)).join('')}
+                        </div>
+                    `}
+                </div>
+            `;
+        }
+
+        function renderExerciseCard(ex) {
+            initDraftForExercise(ex.id);
+            const sets = draftSets[ex.id];
+            const isWeightOnly = !!ex.weightOnly;
+            const hist = getExerciseHistory(ex.id, selectedDate);
+            const lastSession = hist.length > 0 ? hist[hist.length - 1] : null;
+            const prs = getExercisePRs(ex.id, selectedDate);
+
+            // Previous session summary string
+            let lastText = 'No previous session logged';
+            if (lastSession) {
+                const m = calcSessionMetrics(lastSession.sets, isWeightOnly);
+                if (isWeightOnly || lastSession.sets.every(s => !s.reps)) {
+                    lastText = `Last (${formatDateShort(lastSession.date)}): ${m.topWeight} lbs • ${lastSession.sets.length} set${lastSession.sets.length === 1 ? '' : 's'}`;
+                } else {
+                    const repsStr = lastSession.sets.map(s => s.reps).join(', ');
+                    lastText = `Last (${formatDateShort(lastSession.date)}): ${m.topWeight} lbs × ${repsStr} | Vol: ${m.volume.toLocaleString()} lbs`;
+                }
+            }
+
+            // Live current session stats
+            const currentMetrics = calcSessionMetrics(sets, isWeightOnly);
+            const completedCount = sets.filter(s => s.completed).length;
+            const isPR = (currentMetrics.topWeight > 0 && currentMetrics.topWeight > prs.maxWeight && prs.maxWeight > 0) ||
+                         (!isWeightOnly && currentMetrics.best1RM > 0 && currentMetrics.best1RM > prs.max1RM && prs.max1RM > 0);
+            const isSavedToday = logs.some(l => l.exerciseId === ex.id && l.date === selectedDate);
+
+            return `
+                <div class="bg-surface-900 border ${isSavedToday ? 'border-emerald-500/40' : 'border-zinc-800'} rounded-2xl p-3.5 space-y-3" id="card-${ex.id}">
+                    <!-- Card Header -->
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <h4 class="text-sm font-bold text-white">${ex.name}</h4>
+                                ${isWeightOnly ? `<span class="px-2 py-0.5 rounded-full bg-zinc-800 text-zinc-400 text-[10px] font-semibold">Weight Only</span>` : ''}
+                                ${isPR ? `<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 text-[10px] font-extrabold tracking-wide">PR!</span>` : ''}
+                                ${isSavedToday ? `<span class="px-2 py-0.5 rounded-full bg-blue-500/15 text-blue-400 text-[10px] font-semibold">Saved</span>` : ''}
+                            </div>
+                            <p class="text-[11px] text-zinc-400 mt-0.5 tabular-nums">${lastText}</p>
+                        </div>
+                        <button onclick="logSingleExercise('${ex.id}')" class="px-3 py-1.5 rounded-xl bg-surface-800 hover:bg-blue-600 text-zinc-200 hover:text-white text-xs font-semibold transition shrink-0">
+                            ${isSavedToday ? 'Update' : 'Log'}
+                        </button>
+                    </div>
+
+                    <!-- Sets Table Header -->
+                    <div class="grid grid-cols-12 gap-2 text-[10px] font-semibold text-zinc-500 uppercase tracking-wider px-1">
+                        <div class="col-span-2 text-center">Set</div>
+                        ${isWeightOnly ? `
+                            <div class="col-span-6 text-center">Weight (lbs)</div>
+                            <div class="col-span-4 text-center">Done</div>
+                        ` : `
+                            <div class="col-span-4 text-center">Weight (lbs)</div>
+                            <div class="col-span-3 text-center">Reps</div>
+                            <div class="col-span-3 text-center">Done</div>
+                        `}
+                    </div>
+
+                    <!-- Set Rows -->
+                    <div class="space-y-1.5">
+                        ${sets.map((s, idx) => `
+                            <div class="grid grid-cols-12 gap-2 items-center ${s.completed ? 'bg-emerald-500/10 rounded-xl py-1' : 'py-0.5'}">
+                                <div class="col-span-2 text-center text-xs font-bold text-zinc-400 tabular-nums">${idx + 1}</div>
+                                <div class="${isWeightOnly ? 'col-span-6' : 'col-span-4'}">
+                                    <input type="number" min="0" step="0.5" placeholder="0" value="${s.weight}"
+                                        oninput="updateSetField('${ex.id}', ${idx}, 'weight', this.value)"
+                                        class="w-full bg-surface-950 border border-zinc-700/80 rounded-xl px-2 py-1.5 text-center text-sm font-semibold text-white tabular-nums focus:outline-none focus:border-blue-500">
+                                </div>
+                                ${isWeightOnly ? '' : `
+                                    <div class="col-span-3">
+                                        <input type="number" min="0" step="1" placeholder="0" value="${s.reps}"
+                                            oninput="updateSetField('${ex.id}', ${idx}, 'reps', this.value)"
+                                            class="w-full bg-surface-950 border border-zinc-700/80 rounded-xl px-2 py-1.5 text-center text-sm font-semibold text-white tabular-nums focus:outline-none focus:border-blue-500">
+                                    </div>
+                                `}
+                                <div class="${isWeightOnly ? 'col-span-4' : 'col-span-3'} flex items-center justify-center gap-1.5">
+                                    <button onclick="toggleSetComplete('${ex.id}', ${idx})" class="w-8 h-8 rounded-xl flex items-center justify-center transition ${
+                                        s.completed
+                                            ? 'bg-emerald-500 text-surface-950 shadow-md shadow-emerald-500/20'
+                                            : 'bg-surface-800 text-zinc-400 hover:text-white border border-zinc-700'
+                                    }" title="Mark set complete">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                                    </button>
+                                    ${sets.length > 1 ? `
+                                        <button onclick="removeSetRow('${ex.id}', ${idx})" class="w-6 h-8 text-zinc-500 hover:text-rose-400 text-sm font-bold transition" title="Remove set">&times;</button>
+                                    ` : ''}
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <!-- Card Footer: Add Set & Live Metrics -->
+                    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-zinc-800/60">
+                        <button onclick="addSetRow('${ex.id}')" class="text-xs font-semibold text-blue-400 hover:text-blue-300 transition">
+                            + Add Set
+                        </button>
+                        <div class="flex items-center gap-3 text-[11px] text-zinc-400 tabular-nums">
+                            ${isWeightOnly ? `
+                                <span>Top: <strong class="text-zinc-200">${currentMetrics.topWeight} lbs</strong></span>
+                                <span>Done: <strong class="text-emerald-400">${completedCount}/${sets.length}</strong></span>
+                            ` : `
+                                <span>Vol: <strong class="text-zinc-200">${currentMetrics.volume.toLocaleString()} lbs</strong></span>
+                                <span>Est 1RM: <strong class="text-blue-400">${currentMetrics.best1RM} lbs</strong></span>
+                            `}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateSetField(exId, idx, field, value) {
+            if (!draftSets[exId] || !draftSets[exId][idx]) return;
+            draftSets[exId][idx][field] = value;
+            updateCardStatsOnly(exId);
+            updateSessionSummary();
+        }
+
+        function updateCardStatsOnly(exId) {
+            const card = document.getElementById(`card-${exId}`);
+            if (!card) return;
+            const ex = exercises.find(e => e.id === exId);
+            const isWeightOnly = !!(ex && ex.weightOnly);
+            const sets = draftSets[exId];
+            const m = calcSessionMetrics(sets, isWeightOnly);
+            const strongs = card.querySelectorAll('.border-t strong');
+            if (strongs.length >= 2) {
+                if (isWeightOnly) {
+                    const completedCount = sets.filter(s => s.completed).length;
+                    strongs[0].textContent = `${m.topWeight} lbs`;
+                    strongs[1].textContent = `${completedCount}/${sets.length}`;
+                } else {
+                    strongs[0].textContent = `${m.volume.toLocaleString()} lbs`;
+                    strongs[1].textContent = `${m.best1RM} lbs`;
+                }
+            }
+        }
+
+        function toggleSetComplete(exId, idx) {
+            const s = draftSets[exId][idx];
+            s.completed = !s.completed;
+            renderLogger();
+        }
+
+        function addSetRow(exId) {
+            const sets = draftSets[exId];
+            const lastW = sets.length > 0 ? sets[sets.length - 1].weight : '';
+            sets.push({ weight: lastW, reps: '', completed: false });
+            renderLogger();
+        }
+
+        function removeSetRow(exId, idx) {
+            draftSets[exId].splice(idx, 1);
+            renderLogger();
+        }
+
+        function updateSessionSummary() {
+            let checked = 0;
+            Object.values(draftSets).forEach(sets => {
+                sets.forEach(s => { if (s.completed) checked++; });
+            });
+            document.getElementById('session-summary-text').textContent = `${checked} set${checked === 1 ? '' : 's'} checked`;
+        }
+
+        function saveExerciseToLogs(exId) {
+            const ex = exercises.find(e => e.id === exId);
+            const isWeightOnly = !!(ex && ex.weightOnly);
+            const sets = (draftSets[exId] || [])
+                .map(s => ({
+                    weight: parseFloat(s.weight) || 0,
+                    reps: isWeightOnly ? 0 : (parseInt(s.reps, 10) || 0),
+                    completed: !!s.completed
+                }))
+                .filter(s => isWeightOnly ? (s.completed || s.weight > 0) : (s.reps > 0 || (s.completed && s.weight > 0)));
+
+            if (sets.length === 0) return false;
+
+            const existingIdx = logs.findIndex(l => l.exerciseId === exId && l.date === selectedDate);
+            const entry = {
+                id: existingIdx >= 0 ? logs[existingIdx].id : `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                date: selectedDate,
+                exerciseId: exId,
+                sets,
+                timestamp: Date.now()
+            };
+
+            if (existingIdx >= 0) {
+                logs[existingIdx] = entry;
+            } else {
+                logs.push(entry);
+            }
+            return true;
+        }
+
+        function logSingleExercise(exId) {
+            const ex = exercises.find(e => e.id === exId);
+            if (saveExerciseToLogs(exId)) {
+                saveStorage();
+                renderLogger();
+                showToast(`Logged ${ex ? ex.name : 'exercise'}!`);
+            } else {
+                showToast(ex && ex.weightOnly ? 'Enter weight or check Done for at least 1 set' : 'Enter reps or check Done for at least 1 set', true);
+            }
+        }
+
+        function saveAllActiveExercises() {
+            let count = 0;
+            Object.keys(draftSets).forEach(exId => {
+                const ex = exercises.find(e => e.id === exId);
+                const isWeightOnly = !!(ex && ex.weightOnly);
+                const hasActivity = isWeightOnly
+                    ? draftSets[exId].some(s => s.completed)
+                    : draftSets[exId].some(s => (parseInt(s.reps, 10) || 0) > 0 || (s.completed && (parseFloat(s.weight) || 0) > 0));
+                if (hasActivity && saveExerciseToLogs(exId)) {
+                    count++;
+                }
+            });
+            if (count > 0) {
+                saveStorage();
+                renderLogger();
+                showToast(`Saved ${count} exercise${count === 1 ? '' : 's'} for ${formatDateShort(selectedDate)}!`);
+            } else {
+                showToast('No completed sets or reps to save yet', true);
+            }
+        }
+
+        /* =========================================================================
+           7. REST TIMER
+           ========================================================================= */
+        function toggleTimerDrawer() {
+            document.getElementById('timer-drawer').classList.toggle('hidden');
+        }
+
+        function formatTimer(sec) {
+            const m = Math.floor(sec / 60);
+            const s = sec % 60;
+            return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        }
+
+        function updateTimerUI() {
+            const str = formatTimer(timerRemaining);
+            document.getElementById('timer-display').textContent = str;
+            document.getElementById('header-timer-text').textContent = timerRunning ? str : `Rest ${str}`;
+            document.getElementById('timer-start-btn').textContent = timerRunning ? 'Pause' : 'Start';
+            const dot = document.getElementById('timer-dot');
+            dot.className = `w-2 h-2 rounded-full ${timerRunning ? 'bg-emerald-400 animate-pulse' : 'bg-zinc-500'}`;
+        }
+
+        function setTimerPreset(seconds) {
+            clearInterval(timerInterval);
+            timerRunning = false;
+            timerTotalSeconds = seconds;
+            timerRemaining = seconds;
+            updateTimerUI();
+        }
+
+        function toggleTimerRunning() {
+            if (timerRunning) {
+                clearInterval(timerInterval);
+                timerRunning = false;
+            } else {
+                if (timerRemaining <= 0) timerRemaining = timerTotalSeconds;
+                timerRunning = true;
+                timerInterval = setInterval(() => {
+                    timerRemaining--;
+                    if (timerRemaining <= 0) {
+                        clearInterval(timerInterval);
+                        timerRunning = false;
+                        timerRemaining = 0;
+                        playBeep();
+                        showToast('Rest timer finished! Time for your next set.');
+                    }
+                    updateTimerUI();
+                }, 1000);
+            }
+            updateTimerUI();
+        }
+
+        function resetTimer() {
+            clearInterval(timerInterval);
+            timerRunning = false;
+            timerRemaining = timerTotalSeconds;
+            updateTimerUI();
+        }
+
+        function playBeep() {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(880, ctx.currentTime);
+                gain.gain.setValueAtTime(0.15, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.4);
+            } catch (e) { /* Ignore audio context restrictions */ }
+        }
+
+        /* =========================================================================
+           8. PROGRESSIVE OVERLOAD GRAPHS TAB
+           ========================================================================= */
+        function renderGraphsTab() {
+            renderGraphMusclePills();
+            populateGraphExerciseSelect();
+            updateMetricButtons();
+            renderOverloadChart();
+            renderWeeklySetsChart();
+        }
+
+        function renderGraphMusclePills() {
+            const pills = ['All', ...MUSCLE_GROUPS];
+            document.getElementById('graph-muscle-pills').innerHTML = pills.map(g => `
+                <button onclick="setGraphMuscleFilter('${g}')" class="px-3 py-1 rounded-xl text-xs font-semibold transition shrink-0 ${
+                    graphMuscleFilter === g
+                        ? 'bg-blue-600 text-white'
+                        : 'bg-surface-950 text-zinc-400 hover:text-white border border-zinc-800'
+                }">${g}</button>
+            `).join('');
+        }
+
+        function setGraphMuscleFilter(group) {
+            graphMuscleFilter = group;
+            renderGraphMusclePills();
+            populateGraphExerciseSelect();
+            renderOverloadChart();
+        }
+
+        function populateGraphExerciseSelect() {
+            const select = document.getElementById('graph-exercise-select');
+            const prevVal = select.value;
+            const groupsToShow = graphMuscleFilter === 'All' ? MUSCLE_GROUPS : [graphMuscleFilter];
+
+            let html = '';
+            groupsToShow.forEach(g => {
+                const groupExs = exercises.filter(e => e.muscleGroup === g);
+                if (groupExs.length > 0) {
+                    html += `<optgroup label="${g}">`;
+                    groupExs.forEach(ex => {
+                        html += `<option value="${ex.id}">${ex.name}</option>`;
+                    });
+                    html += `</optgroup>`;
+                }
+            });
+            select.innerHTML = html;
+
+            if (prevVal && [...select.options].some(o => o.value === prevVal)) {
+                select.value = prevVal;
+            }
+        }
+
+        function setChartMetric(metric) {
+            currentMetric = metric;
+            updateMetricButtons();
+            renderOverloadChart();
+        }
+
+        function updateMetricButtons() {
+            ['topWeight', 'est1RM', 'volume', 'totalReps'].forEach(m => {
+                const btn = document.getElementById(`metric-${m}`);
+                btn.className = `metric-btn px-2.5 py-1 rounded-lg text-xs font-semibold transition shrink-0 ${
+                    currentMetric === m ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'
+                }`;
+            });
+        }
+
+        function renderOverloadChart() {
+            const exId = document.getElementById('graph-exercise-select').value;
+            const ex = exercises.find(e => e.id === exId);
+            const hist = getExerciseHistory(exId);
+
+            document.getElementById('chart-title').textContent = ex ? `${ex.name} — Overload Trend` : 'Progress Trend';
+
+            let bestW = 0, best1RM = 0;
+            const points = hist.map(entry => {
+                const m = calcSessionMetrics(entry.sets);
+                if (m.topWeight > bestW) bestW = m.topWeight;
+                if (m.best1RM > best1RM) best1RM = m.best1RM;
+                return { date: entry.date, ...m };
+            });
+
+            document.getElementById('kpi-best-weight').textContent = bestW > 0 ? `${bestW} lbs` : '—';
+            document.getElementById('kpi-best-1rm').textContent = best1RM > 0 ? `${best1RM} lbs` : '—';
+            document.getElementById('kpi-sessions').textContent = points.length;
+
+            const deltaEl = document.getElementById('kpi-delta');
+            const deltaSub = document.getElementById('kpi-delta-sub');
+            if (points.length >= 2) {
+                const last = points[points.length - 1];
+                const prev = points[points.length - 2];
+                const diffW = last.topWeight - prev.topWeight;
+                const diffVolPct = prev.volume > 0 ? (((last.volume - prev.volume) / prev.volume) * 100).toFixed(1) : 0;
+                if (diffW !== 0) {
+                    deltaEl.textContent = `${diffW > 0 ? '+' : ''}${diffW} lbs`;
+                    deltaEl.className = `text-xl font-extrabold tabular-nums mt-1 ${diffW > 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+                    deltaSub.textContent = `Top weight vs. ${formatDateShort(prev.date)}`;
+                } else {
+                    deltaEl.textContent = `${diffVolPct > 0 ? '+' : ''}${diffVolPct}% vol`;
+                    deltaEl.className = `text-xl font-extrabold tabular-nums mt-1 ${diffVolPct >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+                    deltaSub.textContent = `Volume vs. ${formatDateShort(prev.date)}`;
+                }
+            } else {
+                deltaEl.textContent = '—';
+                deltaEl.className = 'text-xl font-extrabold text-zinc-500 tabular-nums mt-1';
+                deltaSub.textContent = 'Need 2+ sessions';
+            }
+
+            const emptyEl = document.getElementById('overload-empty');
+            if (points.length === 0) {
+                emptyEl.classList.remove('hidden');
+                if (overloadChartInstance) { overloadChartInstance.destroy(); overloadChartInstance = null; }
+                return;
+            }
+            emptyEl.classList.add('hidden');
+
+            const metricMap = {
+                topWeight: { label: 'Top Set Weight (lbs)', key: 'topWeight', color: '#3b82f6' },
+                est1RM: { label: 'Estimated 1RM (lbs)', key: 'best1RM', color: '#10b981' },
+                volume: { label: 'Session Volume (lbs)', key: 'volume', color: '#8b5cf6' },
+                totalReps: { label: 'Total Reps', key: 'totalReps', color: '#f59e0b' }
+            };
+            const cfg = metricMap[currentMetric];
+
+            const ctx = document.getElementById('overload-chart').getContext('2d');
+            if (overloadChartInstance) overloadChartInstance.destroy();
+
+            overloadChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: points.map(p => formatDateShort(p.date)),
+                    datasets: [{
+                        label: cfg.label,
+                        data: points.map(p => p[cfg.key]),
+                        borderColor: cfg.color,
+                        backgroundColor: cfg.color + '22',
+                        borderWidth: 2.5,
+                        pointBackgroundColor: cfg.color,
+                        pointBorderColor: '#09090b',
+                        pointBorderWidth: 2,
+                        pointRadius: 4.5,
+                        pointHoverRadius: 6.5,
+                        fill: true,
+                        tension: 0.3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#18181b',
+                            titleColor: '#f4f4f5',
+                            bodyColor: '#e4e4e7',
+                            borderColor: '#2e2e36',
+                            borderWidth: 1,
+                            padding: 10
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#27272a55' },
+                            ticks: { color: '#a1a1aa', font: { size: 11 } }
+                        },
+                        y: {
+                            grid: { color: '#27272a55' },
+                            ticks: { color: '#a1a1aa', font: { size: 11 } },
+                            beginAtZero: false
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderWeeklySetsChart() {
+            const now = new Date();
+            const sevenDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+            const cutoffStr = `${sevenDaysAgo.getFullYear()}-${String(sevenDaysAgo.getMonth() + 1).padStart(2, '0')}-${String(sevenDaysAgo.getDate()).padStart(2, '0')}`;
+
+            const counts = {};
+            MUSCLE_GROUPS.forEach(g => counts[g] = 0);
+
+            logs.filter(l => l.date >= cutoffStr).forEach(l => {
+                const ex = exercises.find(e => e.id === l.exerciseId);
+                if (ex && counts[ex.muscleGroup] !== undefined) {
+                    counts[ex.muscleGroup] += l.sets.filter(s => s.completed || s.reps > 0 || s.weight > 0).length;
+                }
+            });
+
+            const ctx = document.getElementById('weekly-sets-chart').getContext('2d');
+            if (weeklySetsChartInstance) weeklySetsChartInstance.destroy();
+
+            weeklySetsChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: MUSCLE_GROUPS,
+                    datasets: [{
+                        label: 'Working Sets (Past 7 Days)',
+                        data: MUSCLE_GROUPS.map(g => counts[g]),
+                        backgroundColor: '#3b82f6cc',
+                        borderRadius: 6,
+                        barThickness: 16
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#18181b',
+                            borderColor: '#2e2e36',
+                            borderWidth: 1
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: '#27272a55' },
+                            ticks: { color: '#a1a1aa', stepSize: 2, font: { size: 11 } },
+                            beginAtZero: true
+                        },
+                        y: {
+                            grid: { display: false },
+                            ticks: { color: '#e4e4e7', font: { size: 11, weight: '600' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        /* =========================================================================
+           9. HISTORY & SETTINGS TAB
+           ========================================================================= */
+        function renderHistoryTab() {
+            const renameSel = document.getElementById('rename-exercise-select');
+            renameSel.innerHTML = exercises.map(e => `<option value="${e.id}">${e.name} (${e.muscleGroup})</option>`).join('');
+
+            const byDate = {};
+            logs.forEach(l => {
+                if (!byDate[l.date]) byDate[l.date] = [];
+                byDate[l.date].push(l);
+            });
+            const sortedDates = Object.keys(byDate).sort((a, b) => b.localeCompare(a));
+            document.getElementById('history-count-badge').textContent = `${sortedDates.length} workout day${sortedDates.length === 1 ? '' : 's'}`;
+
+            const container = document.getElementById('history-list');
+            if (sortedDates.length === 0) {
+                container.innerHTML = `<p class="text-xs text-zinc-500 text-center py-6">No workouts logged yet. Start logging in the Workout tab or load demo data above.</p>`;
+                return;
+            }
+
+            container.innerHTML = sortedDates.map(date => {
+                const entries = byDate[date];
+                const totalSets = entries.reduce((acc, e) => acc + e.sets.length, 0);
+                return `
+                    <details class="bg-surface-900 border border-zinc-800 rounded-xl overflow-hidden group">
+                        <summary class="px-4 py-3 flex items-center justify-between cursor-pointer list-none hover:bg-surface-800/60 transition">
+                            <div>
+                                <p class="text-sm font-bold text-white">${formatDateShort(date)} <span class="text-xs font-normal text-zinc-500">(${date})</span></p>
+                                <p class="text-[11px] text-zinc-400">${entries.length} exercises • ${totalSets} sets</p>
+                            </div>
+                            <span class="text-xs text-blue-400 font-semibold group-open:hidden">Expand</span>
+                            <span class="text-xs text-zinc-400 font-semibold hidden group-open:inline">Hide</span>
+                        </summary>
+                        <div class="px-4 pb-3 pt-2 border-t border-zinc-800/70 space-y-2.5">
+                            ${entries.map(entry => {
+                                const ex = exercises.find(e => e.id === entry.exerciseId);
+                                const isWeightOnly = !!(ex && ex.weightOnly) || entry.sets.every(s => !s.reps);
+                                const m = calcSessionMetrics(entry.sets, isWeightOnly);
+                                const setsStr = isWeightOnly
+                                    ? entry.sets.map(s => `${s.weight} lbs${s.completed ? ' ✓' : ''}`).join(' | ')
+                                    : entry.sets.map(s => `${s.weight}×${s.reps}`).join(' | ');
+                                const volStr = isWeightOnly ? '' : ` <span class="text-zinc-500">(Vol: ${m.volume.toLocaleString()} lbs)</span>`;
+                                return `
+                                    <div class="flex items-center justify-between gap-2 text-xs bg-surface-950/70 rounded-lg p-2.5 border border-zinc-800/60">
+                                        <div>
+                                            <p class="font-semibold text-zinc-100">${ex ? ex.name : entry.exerciseId}</p>
+                                            <p class="text-[11px] text-zinc-400 tabular-nums mt-0.5">${setsStr}${volStr}</p>
+                                        </div>
+                                        <button onclick="deleteLogEntry('${entry.id}')" class="text-rose-400 hover:text-rose-300 text-xs font-semibold px-2 py-1">Delete</button>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    </details>
+                `;
+            }).join('');
+        }
+
+        function deleteLogEntry(logId) {
+            logs = logs.filter(l => l.id !== logId);
+            saveStorage();
+            renderHistoryTab();
+            showToast('Entry deleted');
+        }
+
+        function renameSelectedExercise() {
+            const id = document.getElementById('rename-exercise-select').value;
+            const newName = document.getElementById('rename-exercise-input').value.trim();
+            if (!newName) {
+                showToast('Please enter a new name', true);
+                return;
+            }
+            const ex = exercises.find(e => e.id === id);
+            if (ex) {
+                ex.name = newName;
+                saveStorage();
+                document.getElementById('rename-exercise-input').value = '';
+                renderHistoryTab();
+                showToast(`Renamed to "${newName}"`);
+            }
+        }
+
+        /* =========================================================================
+           10. ADD EXERCISE MODAL & CONFIRM MODAL
+           ========================================================================= */
+        function openAddExerciseModal() {
+            document.getElementById('new-ex-name').value = '';
+            document.getElementById('new-ex-days').innerHTML = DAYS.map(d => `
+                <label class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-surface-950 border border-zinc-700 text-xs text-zinc-300 cursor-pointer">
+                    <input type="checkbox" value="${d.key}" class="new-ex-day-cb accent-blue-600" ${d.key === selectedDay ? 'checked' : ''}>
+                    ${d.short}
+                </label>
+            `).join('');
+            document.getElementById('add-exercise-modal').classList.remove('hidden');
+        }
+
+        function closeAddExerciseModal() {
+            document.getElementById('add-exercise-modal').classList.add('hidden');
+        }
+
+        function submitNewExercise() {
+            const name = document.getElementById('new-ex-name').value.trim();
+            const muscleGroup = document.getElementById('new-ex-group').value;
+            const checkedDays = [...document.querySelectorAll('.new-ex-day-cb:checked')].map(cb => cb.value);
+
+            if (!name) return showToast('Enter an exercise name', true);
+            if (checkedDays.length === 0) return showToast('Select at least one day', true);
+
+            exercises.push({
+                id: `custom_${Date.now()}`,
+                name,
+                muscleGroup,
+                days: checkedDays
+            });
+            saveStorage();
+            closeAddExerciseModal();
+            renderHistoryTab();
+            showToast(`Added "${name}"!`);
+        }
+
+        let confirmCallback = null;
+        function openConfirmModal(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            document.getElementById('confirm-ok-btn').onclick = () => {
+                if (confirmCallback) confirmCallback();
+                closeConfirmModal();
+            };
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        }
+
+        function confirmClearAllData() {
+            openConfirmModal(
+                'Clear All Workout Data?',
+                'This will permanently delete all logged workout sessions and reset exercises to default. Export JSON first if you want a backup.',
+                () => {
+                    logs = [];
+                    draftSets = {};
+                    exercises = JSON.parse(JSON.stringify(DEFAULT_EXERCISES));
+                    saveStorage();
+                    renderLogger();
+                    if (activeTab === 'graphs') renderGraphsTab();
+                    if (activeTab === 'history') renderHistoryTab();
+                    showToast('All data cleared');
+                }
+            );
+        }
+
+        /* =========================================================================
+           11. EXPORT, IMPORT & DEMO DATA
+           ========================================================================= */
+        let exportRange = 'all';
+
+        function getFilteredLogsForExport(range) {
+            if (range !== '30d') return logs;
+            const now = new Date();
+            const cutoff = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
+            const cutoffStr = `${cutoff.getFullYear()}-${String(cutoff.getMonth() + 1).padStart(2, '0')}-${String(cutoff.getDate()).padStart(2, '0')}`;
+            return logs.filter(l => l.date >= cutoffStr);
+        }
+
+        function getExportJsonString(range = exportRange, compact = true) {
+            const filteredLogs = getFilteredLogsForExport(range);
+            const payload = {
+                version: 1,
+                exportedAt: new Date().toISOString(),
+                range,
+                exercises,
+                logs: filteredLogs
+            };
+            return compact ? JSON.stringify(payload) : JSON.stringify(payload, null, 2);
+        }
+
+        function setExportRange(range) {
+            exportRange = range;
+            refreshExportTextarea();
+        }
+
+        function refreshExportTextarea() {
+            const compact = document.getElementById('export-compact-toggle').checked;
+            const jsonStr = getExportJsonString(exportRange, compact);
+            const textarea = document.getElementById('export-json-text');
+            textarea.value = jsonStr;
+
+            ['all', '30d'].forEach(r => {
+                const btn = document.getElementById(`export-range-${r}`);
+                btn.className = `px-2.5 py-1 rounded-lg text-xs font-semibold transition ${
+                    exportRange === r ? 'bg-blue-600 text-white' : 'text-zinc-400 hover:text-white'
+                }`;
+            });
+
+            const filteredCount = getFilteredLogsForExport(exportRange).length;
+            const kb = (new Blob([jsonStr]).size / 1024).toFixed(1);
+            document.getElementById('export-stats-label').textContent = `${filteredCount} log${filteredCount === 1 ? '' : 's'} (${exportRange === '30d' ? 'Last 30 Days' : 'Full Backup'})`;
+            document.getElementById('export-size-label').textContent = `${kb} KB • ${compact ? 'Compact' : 'Formatted'}`;
+        }
+
+        function openExportModal() {
+            exportRange = 'all';
+            document.getElementById('export-compact-toggle').checked = true;
+            refreshExportTextarea();
+            document.getElementById('export-modal').classList.remove('hidden');
+        }
+
+        function closeExportModal() {
+            document.getElementById('export-modal').classList.add('hidden');
+        }
+
+        function copyExportJson() {
+            const textarea = document.getElementById('export-json-text');
+            fallbackCopyTextarea(textarea, exportRange === '30d' ? 'Last 30 days JSON copied!' : 'Full JSON copied to clipboard!');
+        }
+
+        function copyLast30DaysJson() {
+            exportRange = '30d';
+            document.getElementById('export-compact-toggle').checked = true;
+            refreshExportTextarea();
+            const textarea = document.getElementById('export-json-text');
+            fallbackCopyTextarea(textarea, 'Last 30 days (compact) copied!');
+        }
+
+        function fallbackCopyTextarea(textarea, successMsg = 'JSON copied to clipboard!') {
+            try {
+                textarea.focus();
+                textarea.select();
+                textarea.setSelectionRange(0, textarea.value.length);
+                const ok = document.execCommand('copy');
+                showToast(ok ? successMsg : 'Select all & copy the text manually', !ok);
+            } catch (e) {
+                showToast('Tap the box to select & copy manually', true);
+            }
+        }
+
+        function openImportModal() {
+            document.getElementById('import-json-text').value = '';
+            document.getElementById('import-modal').classList.remove('hidden');
+        }
+
+        function closeImportModal() {
+            document.getElementById('import-modal').classList.add('hidden');
+        }
+
+        function processImportedJson(rawText) {
+            try {
+                const parsed = JSON.parse(rawText);
+                if (Array.isArray(parsed.logs)) {
+                    logs = parsed.logs;
+                    if (Array.isArray(parsed.exercises) && parsed.exercises.length > 0) {
+                        exercises = parsed.exercises;
+                    }
+                    draftSets = {};
+                    saveStorage();
+                    closeImportModal();
+                    renderHistoryTab();
+                    showToast('Workout data imported!');
+                } else {
+                    showToast('Invalid JSON backup format', true);
+                }
+            } catch (err) {
+                showToast('Failed to parse JSON', true);
+            }
+        }
+
+        function importPastedJson() {
+            const raw = document.getElementById('import-json-text').value.trim();
+            if (!raw) return showToast('Paste your JSON backup first', true);
+            processImportedJson(raw);
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                processImportedJson(e.target.result);
+                event.target.value = '';
+            };
+            reader.readAsText(file);
+        }
+
+        function loadDemoData() {
+            const demoLogs = [];
+            const now = new Date();
+            const sampleConfigs = [
+                { id: 'chest_bench', baseW: 165, stepW: 5, baseReps: 8, dayOffset: 1 },
+                { id: 'chest_incline_bench', baseW: 135, stepW: 5, baseReps: 8, dayOffset: 1 },
+                { id: 'sh_press_db', baseW: 50, stepW: 2.5, baseReps: 10, dayOffset: 1 },
+                { id: 'tri_jm_press', baseW: 95, stepW: 5, baseReps: 10, dayOffset: 1 },
+                { id: 'back_lat_pull', baseW: 130, stepW: 5, baseReps: 10, dayOffset: 2 },
+                { id: 'bi_preacher', baseW: 65, stepW: 2.5, baseReps: 10, dayOffset: 2 },
+                { id: 'fa_hammer', baseW: 35, stepW: 2.5, baseReps: 12, dayOffset: 2 },
+                { id: 'leg_press', baseW: 320, stepW: 20, baseReps: 10, dayOffset: 3 },
+                { id: 'leg_hack_squat', baseW: 225, stepW: 15, baseReps: 8, dayOffset: 3 },
+                { id: 'abs_cable_crunch', baseW: 70, stepW: 5, baseReps: 15, dayOffset: 1 }
+            ];
+
+            for (let week = 4; week >= 0; week--) {
+                sampleConfigs.forEach(cfg => {
+                    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (week * 7) - cfg.dayOffset);
+                    const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+                    const w = cfg.baseW + (4 - week) * cfg.stepW;
+                    demoLogs.push({
+                        id: `demo_${cfg.id}_${week}`,
+                        date: dateStr,
+                        exerciseId: cfg.id,
+                        sets: [
+                            { weight: w, reps: cfg.baseReps, completed: true },
+                            { weight: w, reps: cfg.baseReps, completed: true },
+                            { weight: w, reps: Math.max(6, cfg.baseReps - (week % 2)), completed: true }
+                        ],
+                        timestamp: d.getTime()
+                    });
+                });
+            }
+
+            logs = demoLogs;
+            draftSets = {};
+            saveStorage();
+            if (activeTab === 'logger') renderLogger();
+            if (activeTab === 'graphs') renderGraphsTab();
+            if (activeTab === 'history') renderHistoryTab();
+            showToast('5 weeks of demo progress loaded!');
+        }
+
+        /* =========================================================================
+           12. INITIALIZATION
+           ========================================================================= */
+        window.onload = function () {
+            loadStorage();
+            document.getElementById('workout-date').value = selectedDate;
+            updateDemoBanner();
+            renderDayPills();
+            updateTimerUI();
+            switchTab('logger');
+        };
+    </script>
+</body>
+</html>
